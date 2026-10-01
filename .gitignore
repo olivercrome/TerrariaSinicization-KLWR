@@ -377,3 +377,12 @@ font_work/Death_Text/
 font_work/Mouse_Text/
 # bmfc 备份文件（build_and_update.py 自动生成，无需入库）
 font_work/*.bmfc.bak
+
+# 本地构建产物（Build-Local.ps1 生成，体积大，请勿入库；用 GitHub Release 或网盘分发）
+output/
+
+# 构建时自动生成的字体配置文件
+# （config-*.json 里未随仓库提供、标注为"缺失"的会在构建时自动创建，与云端 CI 行为一致）
+font_work/Combat_Crit.bmfc
+font_work/Combat_Text.bmfc
+font_work/Item_Stack.bmfc

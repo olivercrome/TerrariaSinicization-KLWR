@@ -220,6 +220,25 @@ class Program
         var fontWorkFolder = parts[2];
         var outputPath = parts[3];
 
+        // 可选第 5 个参数：nocompress
+        //   输出「不压缩」的 AssetBundle。本地构建专用：
+        //   未压缩 bundle 可直接被 Unity mmap 零拷贝加载（APK 内以 Stored 方式存放时），启动更快；
+        //   代价是文件更大。云端 CI 不传该参数，行为保持 LZ4 不变。
+        var compression = AssetsTools.NET.AssetBundleCompressionType.LZ4;
+        if (parts.Length >= 5)
+        {
+            var opt = parts[4].Trim().ToLowerInvariant();
+            if (opt is "nocompress" or "none" or "0")
+            {
+                compression = AssetsTools.NET.AssetBundleCompressionType.None;
+                Console.WriteLine("[选项] nocompress：输出未压缩 AssetBundle（不再做 LZ4 压缩）");
+            }
+            else
+            {
+                Console.WriteLine($"[警告] 未知的第 5 个参数 \"{parts[4]}\"，仍按 LZ4 压缩输出");
+            }
+        }
+
         if (!File.Exists(bundlePath))
         {
             Console.WriteLine($"未找到文件: {bundlePath}");
@@ -256,17 +275,18 @@ class Program
                 Path.Combine(localizationFolder, "害人汉化")
             );
             unpack.BatchReplaceFonts(fontWorkFolder);
-        });
+        }, compression);
 
         Console.WriteLine($"差异同步、本地化和字体替换完成！输出文件: {outputPath}");
     }
 
-    private static void ProcessAndSaveBundle(string bundlePath, string outputPath, Action<UnpackBundle> processAction)
+    private static void ProcessAndSaveBundle(string bundlePath, string outputPath, Action<UnpackBundle> processAction,
+        AssetsTools.NET.AssetBundleCompressionType compression = AssetsTools.NET.AssetBundleCompressionType.LZ4)
     {
         var unpack = new UnpackBundle();
         unpack.OpenFiles(bundlePath);
         processAction(unpack);
-        unpack.SaveAndCompressBundle(outputPath, AssetsTools.NET.AssetBundleCompressionType.LZ4);
+        unpack.SaveAndCompressBundle(outputPath, compression);
     }
 
     public static Dictionary<string, string> ParseArguments(string[] args)

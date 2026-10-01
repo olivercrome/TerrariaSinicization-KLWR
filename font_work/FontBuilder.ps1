@@ -1,4 +1,4 @@
-# FontBuilder.ps1
+﻿# FontBuilder.ps1
 # 统一的字体生成脚本 - 支持批量生成和单独生成
 
 $ErrorActionPreference = "Stop"
@@ -12,7 +12,7 @@ if (-not (Test-Path $ConfigFile)) {
     exit 1
 }
 
-$Config = Get-Content $ConfigFile | ConvertFrom-Json
+$Config = Get-Content $ConfigFile -Encoding UTF8 | ConvertFrom-Json
 
 # 字体配置列表
 $fontConfigs = @{}
