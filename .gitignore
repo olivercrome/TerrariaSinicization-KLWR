@@ -386,3 +386,11 @@ output/
 font_work/Combat_Crit.bmfc
 font_work/Combat_Text.bmfc
 font_work/Item_Stack.bmfc
+
+# 排查用临时产物（2026-10-02 起不再跟踪）
+Localization-*.zip
+font_work/*.bak
+font_work/*.orig
+font_work/_probe*
+font_work/FontInfo/*.orig
+
