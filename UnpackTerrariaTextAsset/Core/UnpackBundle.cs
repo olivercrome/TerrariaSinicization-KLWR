@@ -193,12 +193,14 @@ public class UnpackBundle
     }
 
     /// <summary>
-    /// 抽取原版 bundle（未汉化前）里自带的官方原始中文 (zh-Hans) TextAsset，
-    /// 导出为独立 JSON 文件，方便后续审校/备份。
+    /// 通用版：抽取原版 bundle（未汉化前）里自带的**指定语言** TextAsset，
+    /// 导出为独立 JSON 文件，方便后续审校/备份/做 key 全集基准。
     /// 注意：必须在任何 -localize / -build 覆盖之前，对未修改的原版 bundle 调用，
-    /// 才能拿到未被汉化覆盖的官方原始中文。
+    /// 才能拿到未被汉化覆盖的原始内容。
     /// </summary>
-    public void ExtractOriginalZhHans(string outputDir)
+    /// <param name="outputDir">输出目录</param>
+    /// <param name="langPrefix">语言前缀，默认 zh-Hans；也可传 en-US / es-ES / ja-JP 等</param>
+    public void ExtractOriginalLanguage(string outputDir, string langPrefix = "zh-Hans")
     {
         Directory.CreateDirectory(outputDir);
         int count = 0;
@@ -212,8 +214,9 @@ public class UnpackBundle
 
             var assetName = mNameField.AsString;
             if (string.IsNullOrEmpty(assetName) || assetName.Contains("_comp")) continue;
-            if (cont.ClassId == 28) continue;              // 只抽文本资源
-            if (!assetName.StartsWith("zh-Hans")) continue; // 只要原版官方中文
+            if (cont.ClassId == 28) continue;                 // 只抽文本资源
+            // langPrefix 传 "*" 表示抽取全部语言的文本资源（用于盘点资源清单/语言槽）
+            if (langPrefix != "*" && !assetName.StartsWith(langPrefix)) continue;  // 只要指定语言
 
             var mScriptField = baseField["m_Script"];
             if (mScriptField == null || mScriptField.IsDummy) continue;
@@ -226,12 +229,18 @@ public class UnpackBundle
             string safeName = Utility.ReplaceInvalidPathChars(assetName);
             string file = Path.Combine(outputDir, $"{safeName}.json");
             File.WriteAllBytes(file, byteData);
-            Console.WriteLine($"抽取原始中文: {assetName} -> {file}");
+            Console.WriteLine($"抽取原始语言资源: {assetName} -> {file}");
             count++;
         }
 
-        Console.WriteLine($"抽取统计: {count} 个 zh-Hans 语言文件");
+        Console.WriteLine($"抽取统计: {count} 个 {langPrefix} 语言文件");
     }
+
+    /// <summary>
+    /// 抽取原版 bundle（未汉化前）里自带的官方原始中文 (zh-Hans) TextAsset。
+    /// 保留旧签名，向后兼容既有调用（Build-Local.ps1 / -extractzh）。
+    /// </summary>
+    public void ExtractOriginalZhHans(string outputDir) => ExtractOriginalLanguage(outputDir, "zh-Hans");
 
     public void BatchExport()
     {
@@ -430,8 +439,10 @@ public class UnpackBundle
     // 自定义本地化替换
     // localizationFolder : 原汉化文件夹，用于 en-US 和 zh-Hans
     // hanhuaFolder       : 害人汉化子文件夹，用于 de-DE
+    // officialFolder     : 官方汉化子文件夹（官方 zh-Hans + 官方 Wiki 语言包修正），
+    //                      用于 es-ES；传 null 则跳过该步
     // ============================================================
-    public void BatchLocalizationReplace(string localizationFolder, string hanhuaFolder)
+    public void BatchLocalizationReplace(string localizationFolder, string hanhuaFolder, string? officialFolder = null)
     {
         // ------------------------------------------------------------
         // 第1步：原版中文 -> 日语（备份）
@@ -452,7 +463,10 @@ public class UnpackBundle
 
             string category = assetName == "zh-Hans" ? "Base" : assetName.Substring("zh-Hans.".Length);
             string jaJpAssetName = category == "Base" ? "ja-JP" : $"ja-JP.{category}";
-            var jaJpKey = LoadAssets.Keys.FirstOrDefault(k => k.StartsWith(jaJpAssetName));
+            // LoadAssets 的 key 形如 "{资源名}-{所属文件}-{PathId}"，这里追加 "-" 做精确同名匹配。
+            // 不能只写 StartsWith("ja-JP")：实测遍历顺序里 ja-JP.XBO / ja-JP.Projectiles 会排在
+            // 裸 ja-JP(Base) 之前，会把整个 Base 内容误写进 XBO 资源，而真正的 Base 槽没被备份。
+            var jaJpKey = LoadAssets.Keys.FirstOrDefault(k => k.StartsWith(jaJpAssetName + "-"));
             if (jaJpKey == null)
             {
                 Console.WriteLine($"  跳过 {assetName}: 未找到对应的 ja-JP 资源");
@@ -621,10 +635,57 @@ public class UnpackBundle
         }
 
         // ------------------------------------------------------------
-        // 第6步：更新所有语言的 Language 显示名（已禁用）
+        // 第6步：官方汉化（官方 zh-Hans + 官方 Wiki 语言包修正）覆盖西班牙语（es-ES 或 es）
+        //        与第5步同规：按资源名 category 匹配 官方汉化/{Category}.json 整体写入
+        // ------------------------------------------------------------
+        if (string.IsNullOrEmpty(officialFolder) || !Directory.Exists(officialFolder))
+        {
+            Console.WriteLine("第6步：跳过官方汉化覆盖西班牙语（未提供 官方汉化 文件夹）");
+        }
+        else
+        {
+            Console.WriteLine("第6步：官方汉化覆盖西班牙语 (es-ES)");
+            foreach (var (assetKey, cont) in LoadAssets)
+            {
+                var baseField = AssetWorkspace.GetBaseField(cont);
+                if (baseField == null) continue;
+
+                var mNameField = baseField["m_Name"];
+                if (mNameField == null || mNameField.IsDummy) continue;
+
+                var assetName = mNameField.AsString;
+                if (string.IsNullOrEmpty(assetName) || assetName.Contains("_comp")) continue;
+
+                // 兼容 es-ES 和 es 两种前缀
+                bool isSpanish = assetName.StartsWith("es-ES") ||
+                                 assetName.Equals("es", StringComparison.OrdinalIgnoreCase) ||
+                                 assetName.StartsWith("es.");
+                if (!isSpanish) continue;
+
+                var translationFile = MatchLocalizationFile(assetName, officialFolder);
+                if (translationFile == null)
+                {
+                    Console.WriteLine($"  跳过 {assetName}: 未找到对应的 JSON 文件");
+                    continue;
+                }
+
+                var scriptField = baseField["m_Script"];
+                if (scriptField == null || scriptField.IsDummy) continue;
+
+                byte[] newData = File.ReadAllBytes(translationFile);
+                scriptField.AsByteArray = newData;
+                byte[] savedAsset = baseField.WriteToByteArray();
+                var replacer = new AssetsReplacerFromMemory(cont.PathId, cont.ClassId, cont.MonoId, savedAsset);
+                AssetWorkspace.AddReplacer(cont.FileInstance, replacer, new MemoryStream(savedAsset));
+                Console.WriteLine($"  ✅ 已用 {Path.GetFileName(translationFile)} 覆盖 {assetName}");
+            }
+        }
+
+        // ------------------------------------------------------------
+        // 第7步：更新所有语言的 Language 显示名（已禁用）
         // ------------------------------------------------------------
         /*
-        Console.WriteLine("第6步：更新所有语言的 Language 字段");
+        Console.WriteLine("第7步：更新所有语言的 Language 字段");
         var languageNames = new Dictionary<string, string>
         {
             ["English"] = "悠然汉化修正V8.2.1",
@@ -664,7 +725,7 @@ public class UnpackBundle
             }
         }
         */
-        Console.WriteLine("第6步：跳过 Language 字段更新");
+        Console.WriteLine("第7步：跳过 Language 字段更新");
 
         Console.WriteLine("所有步骤执行完毕！");
     }
@@ -715,9 +776,13 @@ public class UnpackBundle
             return null;
         }
 
+        // key 形如 "{资源名}-{所属文件}-{PathId}"；追加 "-" 精确锁定同名资源。
+        // 否则 Base 的 pattern 只是裸 "en-US"，会命中遍历顺序更靠前的 en-US.Projectiles，
+        // 导致 fr-FR(Base) 被写进 Projectiles 的内容（实测遍历顺序 en-US Base 排第 10）。
+        var exactPattern = enUsAssetNamePattern + "-";
         foreach (var key in assetKeys)
         {
-            if (key.StartsWith(enUsAssetNamePattern, StringComparison.OrdinalIgnoreCase))
+            if (key.StartsWith(exactPattern, StringComparison.OrdinalIgnoreCase))
             {
                 return key;
             }

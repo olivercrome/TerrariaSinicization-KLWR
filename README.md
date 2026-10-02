@@ -6,6 +6,7 @@
 
 - 📝 **自定义汉化** - 只需修改 `Localization` 文件夹中的 JSON 文件，轻松实现个性化翻译
 - 🔤 **字体替换** - 支持自定义中文字体，解决字体显示问题
+- 🌐 **多语言植入** - 把不同汉化作为**独立语言槽**一起塞进 `data.unity3d`（自制汉化 → 英/简中、害人汉化 → 德语、官方汉化 → 西班牙语），玩家在游戏内语言菜单里即可切换对比
 - 🚀 **一键构建** - GitHub Actions 自动生成汉化资源包
 - 📦 **资源导出/导入** - 完整的 Unity AssetBundle 处理工具链
 
@@ -30,7 +31,9 @@ UnpackTerrariaTextAsset/
 │   ├── Game.json
 │   ├── Items.json
 │   ├── NPCs.json
-│   └── ...
+│   ├── ...
+│   ├── 害人汉化/                     # 第三方汉化 -> 作为【德语 de/de-DE】植入
+│   └── 官方汉化/                     # 官方汉化 -> 作为【西班牙语 es/es-ES】植入
 ├── Resources/                       # 原始游戏资源
 │   └── data.unity3d
 └── .github/workflows/               # GitHub Actions 工作流
@@ -81,6 +84,18 @@ UnpackTerrariaTextAsset/
 > key** 以「只补不删、绝不覆盖已有自制译名」的方式**就地补缺**（补进去的是**官方原文占位**，非自制译名）；
 > 随后工作流会把这份更新 `git commit && push` 回当前分支（使用自带 `GITHUB_TOKEN`，官方机制可避免由此再次
 > 触发自身循环）。你 `git pull` 拉取后即可看到新增条目，再把官方原文继续制成你自己的译名提交即可。
+
+> 🌐 **多语言槽植入**：`Localization/害人汉化/` 与 `Localization/官方汉化/` 会作为**独立可切换语言**一起写进
+> `data.unity3d` —— 前者覆盖**德语 de/de-DE**，后者覆盖**西班牙语 es/es-ES**（内容为「手机版官方中文 + 官方
+> Terraria Wiki 语言包修正」，方便玩家与自制汉化对照）。注意 `官方汉化/` **不参与**上面的官方差异自动补缺
+> （它本身就是官方中文的镜像），要更新请重跑 `Localization/官方汉化/build_official_locale.py`。
+>
+>   该脚本把 `output/original-en-US/`（构建时顺带抽出的**原版英文资源**）当作 **key 存在性的权威基准**：
+>   游戏按 key 查表，只有 en-US 里真实存在的 key 才会落地。因此官方中文**漏译**的条目（例如
+>   `ItemTooltip.OldStyleParkourBook`）也会用 wiki 译文**补上**，而不会因为「官方中文里没有」被静默丢掉；
+>   反过来，手机版确实不读的 key 绝不会被塞进语言包。同理，同一 category 分散在不同文件／不同端时
+>   （如 `BuffDescription` 在 PC 版属 `Items.json`，手机版属 `Game.json`），脚本会**逐文件按各自 en-US
+>   key 集合判定**，各自落地、互不干扰。
 
 <br />
 

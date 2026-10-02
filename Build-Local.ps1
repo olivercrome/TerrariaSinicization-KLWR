@@ -321,6 +321,23 @@ if ($SkipBuild) {
         Write-Ok ("官方 zh-Hans 已抽取：" + $zhCount + " 个文件")
     }
 
+    # --- 5a-2. 抽取原版英文资源 en-US（供 build_official_locale.py 当 key 存在性基准）---
+    #    游戏按 key 查表，en-US 里有的 key 手机版才会真的去读；
+    #    官方中文偶尔漏译，所以不能用 zh-Hans 当「这个 key 存不存在」的判据。
+    $enOutDir = Join-Path $OutDir 'original-en-US'
+    Push-Location $UtExeDir
+    try {
+        Write-Info "抽取原版英文基准 -> output\original-en-US"
+        & $dotnetExe $utDll -extractzh $Bundle $enOutDir 'en-US'
+        $enExit = $LASTEXITCODE
+    } finally { Pop-Location }
+    if ($enExit -ne 0) {
+        Write-Warn2 ("-extractzh en-US 退出码 " + $enExit + "（可忽略，但 build_official_locale.py 需要它当基准）")
+    } else {
+        $enCount = @(Get-ChildItem $enOutDir -Recurse -File -ErrorAction SilentlyContinue).Count
+        Write-Ok ("官方 en-US 基准已抽取：" + $enCount + " 个文件")
+    }
+
     # --- 5b. 打包官方中文备份 zip（与 CI 一致：先拷到 zip-content 再压，避免多一层目录）---
     if (Test-Path $zhOutDir) {
         $zipPath = Join-Path $OutDir 'original-zh-Hans.zip'

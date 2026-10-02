@@ -109,12 +109,14 @@ class Program
             return;
         }
 
-        // 传入两个路径：原汉化文件夹（用于en-US/zh-Hans）和害人汉化子文件夹（用于de-DE）
+        // 传入三个路径：原汉化文件夹（用于 en-US/zh-Hans）、害人汉化子文件夹（用于 de-DE）、
+        // 官方汉化子文件夹（用于 es-ES）
         ProcessAndSaveBundle(bundlePath, outputPath, unpack =>
         {
             unpack.BatchLocalizationReplace(
                 localizationFolder,
-                Path.Combine(localizationFolder, "害人汉化")
+                Path.Combine(localizationFolder, "害人汉化"),
+                Path.Combine(localizationFolder, "官方汉化")
             );
         });
 
@@ -127,12 +129,13 @@ class Program
         if (parts.Length < 2)
         {
             Console.WriteLine("-extractzh 参数格式错误！");
-            Console.WriteLine("正确用法: -extractzh <原版data.unity3d路径> <输出文件夹路径>");
+            Console.WriteLine("正确用法: -extractzh <原版data.unity3d路径> <输出文件夹路径> [语言前缀，默认 zh-Hans；传 * 抽取全部语言资源]");
             return;
         }
 
         var bundlePath = parts[0];
         var outputDir = parts[1];
+        var langPrefix = (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[2])) ? parts[2] : "zh-Hans";
 
         if (!File.Exists(bundlePath))
         {
@@ -142,8 +145,8 @@ class Program
 
         var unpack = new UnpackBundle();
         unpack.OpenFiles(bundlePath);
-        unpack.ExtractOriginalZhHans(outputDir);
-        Console.WriteLine($"原始中文 (zh-Hans) 抽取完成！输出目录: {outputDir}");
+        unpack.ExtractOriginalLanguage(outputDir, langPrefix);
+        Console.WriteLine($"原始语言资源 ({langPrefix}) 抽取完成！输出目录: {outputDir}");
     }
 
     private static void HandleDiff(string args)
@@ -257,7 +260,8 @@ class Program
             return;
         }
 
-        // 传入两个路径：原汉化文件夹（用于en-US/zh-Hans）和害人汉化子文件夹（用于de-DE）
+        // 传入三个路径：原汉化文件夹（用于 en-US/zh-Hans）、害人汉化子文件夹（用于 de-DE）、
+        // 官方汉化子文件夹（用于 es-ES）
         ProcessAndSaveBundle(bundlePath, outputPath, unpack =>
         {
             // 第0步：差异自愈——先拿 bundle 里原版官方中文与 Localization/*.json 做深度递归"只补不删"同步，
@@ -272,7 +276,8 @@ class Program
 
             unpack.BatchLocalizationReplace(
                 localizationFolder,
-                Path.Combine(localizationFolder, "害人汉化")
+                Path.Combine(localizationFolder, "害人汉化"),
+                Path.Combine(localizationFolder, "官方汉化")
             );
             unpack.BatchReplaceFonts(fontWorkFolder);
         }, compression);

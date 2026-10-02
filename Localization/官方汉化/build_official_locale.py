@@ -39,7 +39,11 @@ UnpackTerrariaTextAsset 的 -localize / -build 会用本目录（Localization/�
       - en-US 有该 key：
           * 中文底料已有 -> 用 wiki 译文覆盖（值相同则不动）
           * 中文底料没有 -> **新增该 key**（补上官方漏译，值取 wiki 译文）
-  * 「新增」只发生在「en-US 有 + 中文底料漏译 + wiki 恰好提供了译文」三者同时成立时，
+          * 中文底料没有、wiki 也没译 -> **兜底照抄**：从同名的自制汉化
+            Localization/{Cat}.json 里照抄该 key 的译文。
+            典型例子：Mobile / DiscordPresence.*（手机版专属 key，PC 版 wiki 语言包不含）。
+            若自制汉化也没有该 key，本次不写入，游戏会回落显示英文原文。
+  * 「新增 / 兜底」只发生在「en-US 有 + 成品缺该 key」同时成立时，
     绝不会把手机版不存在的 key 塞进语言包。
   * 同一 category 可能同时出现在多个文件里（如 UI 在 Base 与 Mobile），
     每个文件独立按自己的 en-US key 集合判定，互不干扰。
@@ -55,7 +59,8 @@ UnpackTerrariaTextAsset 的 -localize / -build 会用本目录（Localization/�
     --base   中文底料目录（默认 <repo>/output/original-zh-Hans）
     --en     en-US 基准目录（默认 <repo>/output/original-en-US，key 存在性的权威来源）
     --out    输出目录（默认脚本所在目录，即 Localization/官方汉化）
-    --loc    参考用的自制汉化目录（默认 <repo>/Localization，仅用于打印 category 归属）
+    --loc    自制汉化目录（默认 <repo>/Localization）：既用于打印 category 归属，
+             也作为「兜底照抄」的译文来源（见上文转换规则）
 """
 import argparse
 import collections
@@ -184,15 +189,17 @@ def main():
 
     total_over = 0        # 覆盖：底料有 -> 改成 wiki 译文
     total_add = 0         # 新增：en-US 有但中文底料漏译 -> 用 wiki 译文补上
+    total_fill = 0        # 兜底：wiki 也没译 -> 从自制汉化（悠然汉化）照抄
     total_same = 0        # 已一致，无需改动
     skipped = []          # en-US 也没有 -> 手机版确实不读此 key
     added = []
+    filled = []
     per_cat = collections.Counter()
 
     for tgt, src in sorted(base_files.items()):
         d = load(src)
         en = load(en_files[tgt])
-        n_over = n_add = n_same = 0
+        n_over = n_add = n_fill = n_same = 0
 
         for cat, w in wiki.items():
             if not isinstance(w, dict):
@@ -221,10 +228,40 @@ def main():
                     per_cat[cat] += 1
                     added.append('%s / %s / %s' % (tgt, cat, k))
 
+        # ---- 兜底层：en-US 有、官方中文漏译、wiki 恰好也没译 -> 从自制汉化照抄 ----
+        # 典型例子：Mobile / DiscordPresence.*（手机版专属 key，PC 版 wiki 语言包不含）。
+        # 这里不补的话，游戏按 key 查表失败会回落显示英文原文（或 key 字面量）。
+        # 只补「en-US 有 + 成品没有 + 悠然汉化有」三者同时成立的 key，不会引入多余条目。
+        youp = os.path.join(args.loc, tgt)
+        if os.path.exists(youp):
+            you = load(youp)
+            for cat, en_cat in en.items():
+                if not isinstance(en_cat, dict):
+                    continue
+                you_cat = you.get(cat)
+                if not isinstance(you_cat, dict):
+                    continue
+                hits = [k for k in en_cat if k in you_cat]
+                if not hits:
+                    continue
+                # category 可能整分类都不在官方中文底料里（如 DiscordPresence），
+                # 此时必须补建，否则官方中文漏译的这些 key 永远无法落地。
+                val = d.get(cat)
+                if not isinstance(val, dict):
+                    val = {}
+                    d[cat] = val
+                for k in hits:
+                    if k not in val:
+                        val[k] = you_cat[k]
+                        n_fill += 1
+                        filled.append('%s / %s / %s' % (tgt, cat, k))
+
         dump(os.path.join(args.out, tgt), d)
-        print('  %-16s -> 覆盖 %4d   新增 %2d   已一致 %4d' % (tgt, n_over, n_add, n_same))
+        print('  %-16s -> 覆盖 %4d   新增 %2d   兜底 %2d   已一致 %4d'
+              % (tgt, n_over, n_add, n_fill, n_same))
         total_over += n_over
         total_add += n_add
+        total_fill += n_fill
         total_same += n_same
 
     print()
@@ -232,6 +269,9 @@ def main():
     print('TOTAL 新增 (底料漏译, 用 wiki 补上) : %d' % total_add)
     for s in added:
         print('    + %s' % s)
+    print('TOTAL 兜底 (wiki 未译, 照抄自制汉化): %d' % total_fill)
+    for s in filled:
+        print('    * %s' % s)
     print('TOTAL 已一致(无需改动)              : %d' % total_same)
     print('TOTAL 跳过 (en-US 也没有此 key)     : %d' % len(skipped))
     if skipped:

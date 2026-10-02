@@ -6,8 +6,8 @@
 
 - 导出 Unity AssetBundle 中的 TextAsset 和 Texture2D 资源
 - 导入修改后的 TextAsset 和 Texture2D 资源到 Unity AssetBundle
-- 本地化/多语言替换（-localize，用 Localization/ 覆盖 en-US、zh-Hans，用其下害人汉化/覆盖德语；并把原 zh-Hans/en-US 备份到 ja-JP/fr-FR）
-- 抽取原版官方中文（-extractzh，从原版 data.unity3d 导出官方 zh-Hans JSON 供审校/沿用）
+- 本地化/多语言替换（-localize，用 Localization/ 覆盖 en-US、zh-Hans，用其下 害人汉化/ 覆盖德语、官方汉化/ 覆盖西班牙语；并把原 zh-Hans/en-US 备份到 ja-JP/fr-FR）
+- 抽取原版语言资源（-extractzh，从原版 data.unity3d 导出官方 zh-Hans JSON 供审校/沿用；第三参数可换成 en-US 等任意语言，抽英文基准必备）
 - 差异同步（-diff，对比游戏更新后的 zh-Hans 与本地化 JSON，**深度递归·只补不删·绝不覆盖已有自制译名**地把缺失条目补进 Localization/，并生成 Markdown 人工校对报告）
 - 支持纹理资源的导入导出（PNG 格式），使用 UABEA 同款解码算法保证清晰度
 - 支持 LZ4 压缩的 AssetBundle
@@ -68,7 +68,7 @@ UnpackTerrariaTextAsset.exe -import <原data.unity3d路径> <输出文件路径>
 
 ### 3. 本地化覆盖
 
-用 `Localization/` 里的自制汉化替换包内语言资源（en-US / zh-Hans），并做多语言备份；若路径下含 `害人汉化/` 子目录，则用其中顶层 json 覆盖德语资源：
+用 `Localization/` 里的自制汉化替换包内语言资源（en-US / zh-Hans），并做多语言备份；若路径下含 `害人汉化/`、`官方汉化/` 子目录，则分别用其中顶层 json 覆盖德语、西班牙语资源：
 
 ```bash
 UnpackTerrariaTextAsset.exe -localize <data.unity3d路径> <本地化文件夹路径> <输出文件路径>
@@ -84,7 +84,9 @@ localization/
 ├── PS4.json           # 对应 en-US.PS4
 ├── Switch.json        # 对应 en-US.Switch
 ├── XBO.json           # 对应 en-US.XBO
-└── Base.json          # 对应 en-US
+├── Base.json          # 对应 en-US
+├── 害人汉化/           # 同名 json -> 覆盖德语 de / de-DE
+└── 官方汉化/           # 同名 json -> 覆盖西班牙语 es / es-ES
 ```
 
 **此命令会：**
@@ -92,21 +94,41 @@ localization/
 2. 把原版 **en-US 备份到 fr-FR**（覆盖原法语前先留下英文原档）
 3. 用 Localization/ 的 `*.json` 按 category 覆盖 **en-US** 与 **zh-Hans** 资源
 4. 用 Localization/害人汉化/ 相同 category 的 json 覆盖德语（de / de-DE）资源
-5. 重新打包并压缩
+5. 用 Localization/官方汉化/ 相同 category 的 json 覆盖西班牙语（es / es-ES）资源
+6. 重新打包并压缩
 
 > 语言显示名（Language 字段）改写当前在代码里为**停用**状态，不会改动界面上显示的语言列表名。
 
 **注意**：文件名匹配不依赖路径 ID，而是通过资源名称中的分类部分进行匹配。
 
-### 4. 抽取原版官方中文 (zh-Hans)
+> **备份步骤（1、2）必须做「精确同名匹配」**：内部资源索引的 key 形如 `{资源名}-{所属文件}-{PathId}`，
+> 匹配 Base 资源时要在资源名后追加 `-` 再比较（即 `StartsWith("ja-JP-")` / `StartsWith("en-US.Game-")`）。
+> 若只写 `StartsWith("ja-JP")`，因为遍历顺序里 `ja-JP.XBO`、`ja-JP.Projectiles` 会排在裸 `ja-JP` 之前，
+> 会把整个 Base 内容误写进 XBO 资源，而真正的 Base 槽（`ja-JP` / `fr-FR`）反而没被覆盖；
+> 第 2 步的 `FindMatchingEnUsAsset` 同理（裸 `"en-US"` 会命中遍历顺序第 1 位的 `en-US.Projectiles`）。
+> 该缺陷已修复并实测：`ja-JP`、`fr-FR` 两槽各 11 个 category 的抽取结果，SHA256 与 `zh-Hans`、`en-US` 原始逐一相同。
 
-从**未修改的原版** data.unity3d 中抽取其中自带的官方原始中文语言文件（JSON），方便审校/备份：
+### 4. 抽取原版语言资源 (zh-Hans / en-US / 任意语言)
+
+从**未修改的原版** data.unity3d 中抽取其中自带的原始语言文件（JSON），方便审校/备份/做 key 存在性基准：
 
 ```bash
-UnpackTerrariaTextAsset.exe -extractzh <原版data.unity3d路径> <输出文件夹路径>
+UnpackTerrariaTextAsset.exe -extractzh <原版data.unity3d路径> <输出文件夹路径> [语言前缀，默认 zh-Hans]
 ```
 
-**注意**：请在汉化覆盖前对未改过的原版 bundle 执行，才能拿到未被汉化覆盖的官方 zh-Hans。抽取后会得到类似 `zh-Hans.json`、`zh-Hans.Items.json` 等文件。
+**注意**：请在汉化覆盖前对未改过的原版 bundle 执行，才能拿到未被汉化覆盖的原始文本。抽取后会得到类似 `zh-Hans.json`、`zh-Hans.Items.json` 等文件。
+
+第三个参数可指定任意语言前缀，例如抽英文资源：
+
+```bash
+UnpackTerrariaTextAsset.exe -extractzh <原版data.unity3d路径> ./output/original-en-US en-US
+```
+
+> 💡 为什么还要 en-US：游戏按 key 查表，而**官方中文会漏译**某些条目
+> （例如 `ItemTooltip.OldStyleParkourBook` 只有 en-US 有、zh-Hans 里根本没有）。
+> 拿 zh-Hans 当「这个 key 存不存在」的判据会误判成「手机版没有」而静默丢弃，
+> 所以 **en-US 才是权威 key 全集**。`Build-Local.ps1` 在抽完 zh-Hans 后会顺带抽出
+> `output/original-en-US/`，供 `Localization/官方汉化/build_official_locale.py` 使用。
 
 ### 5. 差异同步
 
@@ -142,7 +164,7 @@ UnpackTerrariaTextAsset.exe -replacefonts <data.unity3d路径> <font_work文件�
 
 ### 7. 汉化+字体一键构建
 
-同时执行本地化/害人汉化覆盖、官方 zh-Hans 差异更新与字体替换：
+同时执行本地化/害人汉化/官方汉化覆盖、官方 zh-Hans 差异更新与字体替换：
 
 ```bash
 UnpackTerrariaTextAsset.exe -build <原版data.unity3d路径> <本地化文件夹路径> <font_work文件夹路径> <输出文件路径>
@@ -151,10 +173,20 @@ UnpackTerrariaTextAsset.exe -build <原版data.unity3d路径> <本地化文件�
 **此命令会（按序）：**
 1. **第 0 步 · 官方差异更新**：对普通 `Localization/` 与其中的 `害人汉化/` 顶层 json 做「只补不删」补缺
    （把官方 zh-Hans 有、自制汉化缺的 key 就地写回，遇补缺还会生成上述 `.md` 人工校对报告；不改 modA/modB）
-2. 把原版官方 **zh-Hans 备份成 ja-JP**、把原版 **en-US 备份成 fr-FR**（作多语言备份）
+2. 把原版官方 **zh-Hans 备份成 ja-JP**、把原版 **en-US 备份成 fr-FR**（作多语言备份；
+   两处均按内部索引 key `{资源名}-{文件}-{PathId}` 做「精确同名匹配」，不会再把 Base 内容误写进
+   `ja-JP.XBO` / `en-US.Projectiles`，详见上文 `-localize` 一节的注意）
 3. 用 `Localization/*.json` 覆盖 **en-US 与 zh-Hans**；（害人汉化子目录的相同文件名 json 用于覆盖德语 de/de-DE 资源）
-4. 读取 font_work 里各字体的纹理/描述文件，替换 Item_Stack / Combat_Crit / Combat_Text / Death_Text / Mouse_Text 等字体资源
-5. 重新打包并压缩输出到指定文件
+4. 用 `Localization/官方汉化/*.json` 覆盖**西班牙语 es / es-ES**（官方汉化 = 手机版官方中文 + 官方 Terraria Wiki 语言包修正，
+   生成脚本见 `Localization/官方汉化/build_official_locale.py`；该脚本以 `output/original-en-US/` 为 **key 存在性基准**，
+   会把官方中文漏译、但 wiki 有译文的条目一并补上；若 wiki 恰好也没译（如手机版专属的 `Mobile/DiscordPresence.*`），
+   则从同名「悠然汉化」`Localization/*.json` 兜底照抄，确保 en-US 里的 key 在 es-ES 槽全部落地）
+5. 读取 font_work 里各字体的纹理/描述文件，替换 Item_Stack / Combat_Crit / Combat_Text / Death_Text / Mouse_Text 等字体资源
+6. 重新打包并压缩输出到指定文件
+
+> ⚠ 第 0 步的「官方差异补缺」只作用于 `Localization/*.json` 与 `Localization/害人汉化/*.json`；
+> `Localization/官方汉化/*.json` 本身就是官方中文的镜像（无需补缺、也不建议手改），要更新请重跑
+> `Localization/官方汉化/build_official_locale.py`。
 
 > 说到底是「一键把 自制汉化 + 新官汉补缺 + 配套字体 组装进原版 data.unity3d」。
 
