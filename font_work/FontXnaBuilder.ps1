@@ -256,7 +256,18 @@ function Generate-Font {
         New-Item -ItemType Directory -Path $FontConfig.OutputDir -Force | Out-Null
         Write-Host "  ✓ 创建输出目录: $($FontConfig.OutputDir)" -ForegroundColor Gray
     }
-    
+
+    # ⚠ 关键：生成前清掉该字体的旧产物（.fnt/.txt/*.png）
+    #   原因：BMFont 的页命名随页数变化（≤9 页叫 _0，≥10 页叫 _00），
+    #   若目录里残留其它配置/其它轮次生成的图集，打包端会优先取两位数命名的旧图，
+    #   与新生成的 .txt（另一套页面布局）不匹配 → 游戏里字形错位（"一个字像被多个字挤占"）。
+    $staleFiles = @(Get-ChildItem -LiteralPath $FontConfig.OutputDir -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -like "$FontName*" -and $_.Extension -in @('.png', '.fnt', '.txt') })
+    if ($staleFiles.Count -gt 0) {
+        $staleFiles | Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Host "  ✓ 已清理旧产物 $($staleFiles.Count) 个（防止新旧图集混用）" -ForegroundColor Gray
+    }
+
     $fontPath = Join-Path $FontConfig.OutputDir $FontConfig.FontFile
     $txtPath = Join-Path $FontConfig.OutputDir $FontConfig.TxtFile
     
