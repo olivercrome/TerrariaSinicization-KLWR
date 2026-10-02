@@ -13,7 +13,7 @@
       "txtFile": "Item_Stack.txt",
       "description": "物品堆叠数字字体",
       "charInfoFile": "./FontInfo/Item_Stack.txt",
-      "sourceFont": "./WenYuanRoundedSC-Bold.ttf"
+      "sourceFont": "./BlackSugarPlumCandy-Bold.ttf"
     },
     "Combat_Crit": {
       "configFile": "./Combat_Crit.bmfc",
@@ -40,7 +40,7 @@
       "txtFile": "Death_Text.txt",
       "description": "死亡文字字体",
       "charInfoFile": "./FontInfo/Death_Text.txt",
-      "sourceFont": "./WenYuanRoundedSC-Bold.ttf",
+      "sourceFont": "./BlackSugarPlumCandy-Bold.ttf",
       "digitCompensation": 2.5
     },
     "Mouse_Text": {
