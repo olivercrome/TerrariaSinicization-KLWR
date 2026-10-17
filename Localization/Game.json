@@ -64,7 +64,7 @@
         "16": "如果你想隐藏头盔，就从服装商那里获取熟悉的假发吧！"
     },
     "LoadingTips_Default": {
-        "1": "不想别人翻你的宝箱？试试保险柜和猪猪储钱罐吧！",
+        "1": "不想别人翻你的宝箱？试试保险柜和猪猪储钱罐吧！\n[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
         "2": "信息配饰无需穿戴即可为你和附近的好友提供有用的信息\n只需要将其放在背包或虚空袋中即可",
         "3": "在前期探索洞穴时绳真的很有帮助！\n你甚至可以将绳制作成绳圈，将它抛出，它会自动展开！",
         "4": "蘑菇生物群落能够完美适应地表和地下！友好的松露人也能和这里居民门过的很融洽。",
@@ -1133,7 +1133,7 @@
         "FairyRed": "仙灵将跟着你",
         "FairyGreen": "仙灵将跟着你",
         "Wet": "你在滴水",
-        "Mining": "挖矿速度增加25%",
+        "Mining": "挖矿速度增加25%\n[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
         "Heartreach": "心拾取范围扩大16格",
         "Calm": "敌人生成速度降低，“别急，急也没用”",
         "Builder": "放置速度增加25%和范围增加1",
