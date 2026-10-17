@@ -64,7 +64,7 @@
         "16": "如果你想隐藏头盔，就从服装商那里获取熟悉的假发吧！"
     },
     "LoadingTips_Default": {
-        "1": "[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
+        "1": "{InputTrigger_InteractWithTile}\n{InputTrigger_LockOn}\n{InputTrigger_QuickEquip}\n{InputTrigger_SmartCursor}\n{InputTrigger_SmartSelect}\n{InputTrigger_UseOrAttack}\n{InputTriggerUI_BuildFromInventory}\n{InputTriggerUI_FavoriteItem}\n{InputTriggerUI_SellItem}\n{InputTriggerUI_Trash}\n{InputTriggerUI_ZoomIn}\n{InputTriggerUI_ZoomOut}"
         "2": "[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
         "3": "[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
         "4": "[i:2260]\n[c/FF0000:红字]\n[n:19]\n[housing]\n[open]\n[g:1]\n[{InputTrigger_UseOrAttack}]\n{$NPCName.Guide}\n{$NPCName.NotExist}",
