@@ -394,3 +394,27 @@ font_work/*.orig
 font_work/_probe*
 font_work/FontInfo/*.orig
 
+
+# ================================================================
+#  apk-pack（2026-11-26 由 Terraria-APK-Local 合并进来）
+# ================================================================
+# 运行时工作区（体积巨大，不入库）
+apk-pack/work/
+apk-pack/output/
+apk-pack/out/
+
+# 签名中间产物
+apk-pack/**/*.idsig
+
+# 临时文件
+apk-pack/**/*.log
+apk-pack/**/*.tmp
+apk-pack/**/*.bak
+
+# 输入文件（原版 APK 200MB+，手动放到 apk-pack/input/）
+apk-pack/input/*
+!apk-pack/input/.gitkeep
+!apk-pack/input/输入说明.md
+
+# 工具二进制（15MB，可用 下载工具.bat 重新获取）
+apk-pack/tools/apktool.jar
