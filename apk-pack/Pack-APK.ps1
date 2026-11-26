@@ -25,6 +25,8 @@
       -SkipData        不替换 data.unity3d（只做 smali 等改动时用）
       -SkipSmali       跳过 smali-patch 覆盖
       -EnableSaveInjector  注入存档导入器（MT 文件注入器 provider + 外部存储权限，改 manifest）
+      -WithTefShell    套 TEF 旧启动器壳（13 个 eternal.future 类 + 启动器 activity + config.json）
+      -WithTekShell    套 TEK 新内核壳（tefloader.dex + libtefkernel + appComponentFactory）
       -Base <目录>     直接用指定的现成解包目录（隐含 -SkipDecode，不需要 input\ 里的 APK）
                        例：-Base work\T2 用「8.5壳 + 8.6本体」基线出包
       -Patch <目录>    指定 smali 补丁目录（默认 smali-patch\）
@@ -47,6 +49,8 @@ param(
     [switch]$SkipData,
     [switch]$SkipSmali,
     [switch]$EnableSaveInjector,
+    [switch]$WithTefShell,
+    [switch]$WithTekShell,
     [string]$Base,
     [string]$Patch,
     [switch]$NoSign,
@@ -432,6 +436,96 @@ if ($EnableSaveInjector) {
             Write-Ok ("已合并附加资源 " + $files.Count + " 个文件（assets-extra -> assets）")
         }
     }
+    # TEF 旧启动器壳：13 个 eternal.future 类 + assets/config.json + manifest 启动器入口
+    if ($WithTefShell) {
+        Write-Step "[4.6/7] TEF 旧启动器壳"
+        $tefSrc = Join-Path $Root 'shell-tef'
+        if (-not (Test-Path $tefSrc)) { Write-Err2 ("缺少壳目录：" + $tefSrc); exit 1 }
+        $tefSmali = @(Get-ChildItem (Join-Path $tefSrc 'smali_classes3') -Recurse -File -Filter *.smali)
+        foreach ($f in $tefSmali) {
+            $rel = $f.FullName.Substring((Join-Path $tefSrc 'smali_classes3').Length).TrimStart('\')
+            $dst = Join-Path $DecodedDir ('smali_classes3\' + $rel)
+            $dstDir = Split-Path $dst -Parent
+            if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Force -Path $dstDir | Out-Null }
+            Copy-Item $f.FullName $dst -Force
+        }
+        Write-Ok ("已放入 TEF 壳类 " + $tefSmali.Count + " 个（smali_classes3）")
+        $cfgSrc = Join-Path $tefSrc 'assets\config.json'
+        if (Test-Path $cfgSrc) {
+            $cfgDst = Join-Path $DecodedDir 'assets\config.json'
+            Copy-Item $cfgSrc $cfgDst -Force
+            Write-Ok "已放入 assets\config.json（TEF 管理器配置）"
+        }
+        $mf2 = Join-Path $DecodedDir 'AndroidManifest.xml'
+        $xml3 = [IO.File]::ReadAllText($mf2, [Text.Encoding]::UTF8)
+        if ($xml3 -match 'eternal\.future\.TEFModLoader') {
+            Write-Info "manifest 里已有 TEF 启动器声明，跳过"
+        } else {
+            $tefAct = '        <activity android:exported="true" android:name="eternal.future.TEFModLoader">' + "`r`n" +
+                      '            <intent-filter>' + "`r`n" +
+                      '                <action android:name="android.intent.action.MAIN"/>' + "`r`n" +
+                      '                <category android:name="android.intent.category.LAUNCHER"/>' + "`r`n" +
+                      '            </intent-filter>' + "`r`n" +
+                      '        </activity>' + "`r`n" +
+                      '        <meta-data android:name="Bypass" android:value="false"/>' + "`r`n" +
+                      '        <meta-data android:name="TEFModLoader" android:value="0"/>' + "`r`n"
+            $xml3 = $xml3.Replace('</application>', $tefAct + '    </application>')
+            [IO.File]::WriteAllText($mf2, $xml3, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Ok "已写入 TEF 启动器 activity 与 meta-data"
+        }
+        $cacheTef = Join-Path $DecodedDir 'build'
+        if (Test-Path $cacheTef) { Remove-Item $cacheTef -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    # TEK 新内核壳（tefkernel）：按 TEFManager 的 Patcher.kt 原样复刻
+    #   API>=28 用 APP_COMPONENT_FACTORY 模式；<28 用 APPLICATION 模式
+    if ($WithTekShell) {
+        Write-Step "[4.7/7] TEK 新内核壳（tefkernel）"
+        $tekDex = Join-Path $Root 'shell-tek\tefloader.dex'
+        if (-not (Test-Path $tekDex)) { Write-Err2 ("缺少 tefloader.dex：" + $tekDex); exit 1 }
+        # 按 Patcher.kt 的做法：tefloader.dex 作为 classes<N>.dex 放进包
+        $smaliDirs = @(Get-ChildItem $DecodedDir -Directory | Where-Object { $_.Name -match '^smali(_classes\d+)?$' })
+        $dexIndex = $smaliDirs.Count + 1
+        $dexName = 'classes' + $dexIndex + '.dex'
+        Copy-Item $tekDex (Join-Path $DecodedDir $dexName) -Force
+        Write-Ok ('已放入 TEK 内核 dex：' + $dexName)
+
+        $mf3 = Join-Path $DecodedDir 'AndroidManifest.xml'
+        $xml4 = [IO.File]::ReadAllText($mf3, [Text.Encoding]::UTF8)
+        if ($xml4 -match 'TefLoaderAppComponentFactory|TefLoaderApplication') {
+            Write-Info "manifest 里已有 TEK 注入标记，跳过"
+        } else {
+            # ① appComponentFactory（API>=28）/ android:name（<28）
+            if ([Environment]::OSVersion.Version.Build -ge 0) {
+                $factory = 'eternal.future.tefkernel.TefLoaderAppComponentFactory'
+                if ($xml4 -match 'android:appComponentFactory="[^"]*"') {
+                    $xml4 = [regex]::Replace($xml4, 'android:appComponentFactory="[^"]*"', 'android:appComponentFactory="' + $factory + '"', 1)
+                } else {
+                    $xml4 = [regex]::Replace($xml4, '<application ', '<application android:appComponentFactory="' + $factory + '" ', 1)
+                }
+                Write-Ok ("已设 appComponentFactory = " + $factory)
+            }
+            # ② meta-data 两条
+            $tekMeta = '        <meta-data android:name="TEFManager-Patch" android:value="true"/>' + "`r`n" +
+                       '        <meta-data android:name="TEFManager-Patch-Version" android:value="1.0.0"/>' + "`r`n"
+            $xml4 = $xml4.Replace('</application>', $tekMeta + '    </application>')
+            Write-Ok "已加 meta-data：TEFManager-Patch / TEFManager-Patch-Version"
+            # ③ <queries> 声明包可见性（TEFManager 的 fileprovider）
+            $tekProvider = '        <provider android:authorities="eternal.future.tefkernel.fileprovider"/>' + "`r`n"
+            if ($xml4 -match '<queries>') {
+                $xml4 = $xml4.Replace('<queries>', '<queries>' + "`r`n" + $tekProvider.TrimEnd())
+                Write-Ok "已把 tefkernel.fileprovider 插入现有 <queries>"
+            } else {
+                $tekQueries = '    <queries>' + "`r`n" + $tekProvider + '    </queries>' + "`r`n"
+                $xml4 = $xml4.Replace('<application', $tekQueries + '    <application')
+                Write-Ok "已新建 <queries> 并声明 tefkernel.fileprovider"
+            }
+            [IO.File]::WriteAllText($mf3, $xml4, (New-Object System.Text.UTF8Encoding($false)))
+        }
+        $cacheTek = Join-Path $DecodedDir 'build'
+        if (Test-Path $cacheTek) { Remove-Item $cacheTek -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     $apktoolCache2 = Join-Path $DecodedDir 'build'
     if (Test-Path $apktoolCache2) {
         Remove-Item $apktoolCache2 -Recurse -Force -ErrorAction SilentlyContinue
@@ -454,7 +548,6 @@ try {
 if ($bExit -ne 0) { Write-Err2 ("apktool 回包失败（退出码 " + $bExit + "）"); exit 1 }
 if (-not (Test-Path $UnsignedApk)) { Write-Err2 "回包未产出 APK 文件"; exit 1 }
 Write-Ok ("回包完成：" + (Format-Size (Get-Item $UnsignedApk).Length))
-
 # 关键自检：data.unity3d 必须保持 Stored
 # （apktool 依据解包时生成的 apktool.yml -> doNotCompress 决定，原版是 Stored 就会保持 Stored）
 Write-Info "核对关键条目是否保持 Stored..."
