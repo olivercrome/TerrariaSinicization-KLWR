@@ -21,6 +21,811 @@
 
 
 # direct methods
+.method private copyAsset(Ljava/lang/String;Ljava/io/File;)Z
+    .locals 7
+
+    const/4 v6, 0x0
+
+    if-eqz p1, :cond_1
+
+    if-eqz p2, :cond_1
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getAssets()Landroid/content/res/AssetManager;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1}, Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/io/FileOutputStream;
+
+    invoke-direct {v2, p2}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+
+    const/16 v3, 0x2000
+
+    new-array v3, v3, [B
+
+    :goto_0
+    invoke-virtual {v1, v3}, Ljava/io/InputStream;->read([B)I
+
+    move-result v4
+
+    if-lez v4, :cond_0
+
+    const/4 v5, 0x0
+
+    invoke-virtual {v2, v3, v5, v4}, Ljava/io/FileOutputStream;->write([BII)V
+
+    goto :goto_0
+
+    :cond_0
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
+
+    invoke-virtual {v1}, Ljava/io/InputStream;->close()V
+
+    const/4 v6, 0x1
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_1
+    return v6
+.end method
+
+.method private copyAssetDir(Ljava/lang/String;Ljava/io/File;)V
+    .locals 9
+
+    if-eqz p1, :cond_0
+
+    if-eqz p2, :cond_0
+
+    invoke-virtual {p2}, Ljava/io/File;->mkdirs()Z
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getAssets()Landroid/content/res/AssetManager;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1}, Landroid/content/res/AssetManager;->list(Ljava/lang/String;)[Ljava/lang/String;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_0
+
+    array-length v2, v1
+
+    const/4 v3, 0x0
+
+    :goto_0
+    if-ge v3, v2, :cond_0
+
+    aget-object v4, v1, v3
+
+    new-instance v5, Ljava/lang/StringBuilder;
+
+    invoke-direct {v5}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v5, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v6, "/"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v5
+
+    new-instance v6, Ljava/io/File;
+
+    invoke-direct {v6, p2, v4}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-direct {p0, v5, v6}, Lcom/unity3d/player/UnityPlayerActivity;->copyAsset(Ljava/lang/String;Ljava/io/File;)Z
+
+    add-int/lit8 v3, v3, 0x1
+
+    goto :goto_0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_0
+    return-void
+.end method
+
+.method private copyPlayerFiles()V
+    .locals 5
+
+    invoke-static {}, Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "Android/data/"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v3, "/Players"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    new-instance v3, Ljava/io/File;
+
+    invoke-direct {v3, v0, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v3}, Ljava/io/File;->exists()Z
+
+    move-result v2
+
+    if-nez v2, :cond_0
+
+    const-string v4, "Players"
+
+    invoke-direct {p0, v4, v3}, Lcom/unity3d/player/UnityPlayerActivity;->copyAssetDir(Ljava/lang/String;Ljava/io/File;)V
+
+    :cond_0
+    return-void
+.end method
+
+.method private copyWorldFiles()V
+    .locals 5
+
+    invoke-static {}, Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "Android/data/"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v3, "/Worlds"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    new-instance v3, Ljava/io/File;
+
+    invoke-direct {v3, v0, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    const-string v4, "Worlds"
+
+    invoke-direct {p0, v4, v3}, Lcom/unity3d/player/UnityPlayerActivity;->copyAssetDir(Ljava/lang/String;Ljava/io/File;)V
+
+    return-void
+.end method
+
+.method private deployInitialSaves()V
+    .locals 1
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->shouldCopyAssets()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_0
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->copyPlayerFiles()V
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->copyWorldFiles()V
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->updateLastUpdateTime()V
+
+    :cond_0
+    return-void
+.end method
+
+.method private generateUniqueFileName(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+    .locals 6
+
+    new-instance v0, Ljava/io/File;
+
+    invoke-direct {v0, p1, p2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+
+    move-result v0
+
+    if-nez v0, :cond_0
+
+    return-object p2
+
+    :cond_0
+    const-string v0, "."
+
+    invoke-virtual {p2, v0}, Ljava/lang/String;->lastIndexOf(Ljava/lang/String;)I
+
+    move-result v0
+
+    if-lez v0, :cond_1
+
+    const/4 v1, 0x0
+
+    invoke-virtual {p2, v1, v0}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {p2, v0}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+
+    move-result-object v2
+
+    goto :goto_0
+
+    :cond_1
+    move-object v1, p2
+
+    const-string v2, ""
+
+    :goto_0
+    const/4 v3, 0x1
+
+    :goto_1
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v4, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v5, "("
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v5, ")"
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v4
+
+    new-instance v5, Ljava/io/File;
+
+    invoke-direct {v5, p1, v4}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v5}, Ljava/io/File;->exists()Z
+
+    move-result v5
+
+    if-eqz v5, :cond_2
+
+    add-int/lit8 v3, v3, 0x1
+
+    goto :goto_1
+
+    :cond_2
+    return-object v4
+.end method
+
+.method private handleImportIntent(Landroid/content/Intent;)V
+    .locals 10
+
+    if-eqz p1, :cond_c
+
+    const/4 v0, 0x0
+
+    const/4 v1, 0x0
+
+    const/4 v2, 0x0
+
+    const/4 v3, 0x0
+
+    new-instance v4, Ljava/util/ArrayList;
+
+    invoke-direct {v4}, Ljava/util/ArrayList;-><init>()V
+
+    invoke-virtual {p1}, Landroid/content/Intent;->getData()Landroid/net/Uri;
+
+    move-result-object v5
+
+    if-eqz v5, :cond_0
+
+    invoke-virtual {v4, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+
+    :cond_0
+    invoke-virtual {p1}, Landroid/content/Intent;->getClipData()Landroid/content/ClipData;
+
+    move-result-object v5
+
+    if-eqz v5, :cond_2
+
+    const/4 v6, 0x0
+
+    invoke-virtual {v5}, Landroid/content/ClipData;->getItemCount()I
+
+    move-result v7
+
+    :goto_0
+    if-ge v6, v7, :cond_2
+
+    invoke-virtual {v5, v6}, Landroid/content/ClipData;->getItemAt(I)Landroid/content/ClipData$Item;
+
+    move-result-object v8
+
+    invoke-virtual {v8}, Landroid/content/ClipData$Item;->getUri()Landroid/net/Uri;
+
+    move-result-object v8
+
+    if-eqz v8, :cond_1
+
+    invoke-virtual {v4, v8}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+
+    :cond_1
+    add-int/lit8 v6, v6, 0x1
+
+    goto :goto_0
+
+    :cond_2
+    invoke-virtual {v4}, Ljava/util/ArrayList;->size()I
+
+    move-result v5
+
+    if-lez v5, :cond_7
+
+    const/4 v6, 0x0
+
+    :goto_1
+    invoke-virtual {v4, v6}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
+
+    move-result-object v7
+
+    check-cast v7, Landroid/net/Uri;
+
+    invoke-virtual {v7}, Landroid/net/Uri;->getLastPathSegment()Ljava/lang/String;
+
+    move-result-object v8
+
+    const-string v9, ".wld"
+
+    invoke-virtual {v8, v9}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v9
+
+    if-eqz v9, :cond_4
+
+    invoke-direct {p0, v7, v8}, Lcom/unity3d/player/UnityPlayerActivity;->importWorldFile(Landroid/net/Uri;Ljava/lang/String;)Z
+
+    move-result v9
+
+    if-eqz v9, :cond_3
+
+    add-int/lit8 v0, v0, 0x1
+
+    goto :goto_2
+
+    :cond_3
+    add-int/lit8 v1, v1, 0x1
+
+    goto :goto_2
+
+    :cond_4
+    const-string v9, ".plr"
+
+    invoke-virtual {v8, v9}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v9
+
+    if-eqz v9, :cond_6
+
+    invoke-direct {p0, v7, v8}, Lcom/unity3d/player/UnityPlayerActivity;->importPlayerFile(Landroid/net/Uri;Ljava/lang/String;)Z
+
+    move-result v9
+
+    if-eqz v9, :cond_5
+
+    add-int/lit8 v2, v2, 0x1
+
+    goto :goto_2
+
+    :cond_5
+    add-int/lit8 v3, v3, 0x1
+
+    :cond_6
+    :goto_2
+    add-int/lit8 v6, v6, 0x1
+
+    if-ge v6, v5, :cond_7
+
+    goto :goto_1
+
+    :cond_7
+    new-instance v5, Ljava/lang/StringBuilder;
+
+    invoke-direct {v5}, Ljava/lang/StringBuilder;-><init>()V
+
+    if-lez v2, :cond_8
+
+    const-string v6, "\u5171"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v6, "\u4e2a\u89d2\u8272\u5b58\u6863\u5bfc\u5165\u6210\u529f\uff01"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v6, "\n"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :cond_8
+    if-lez v3, :cond_9
+
+    const-string v6, "\u5171"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v6, "\u4e2a\u89d2\u8272\u5b58\u6863\u5bfc\u5165\u5931\u8d25\uff01"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v6, "\n"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :cond_9
+    if-lez v0, :cond_a
+
+    const-string v6, "\u5171"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v6, "\u4e2a\u4e16\u754c\u5b58\u6863\u5bfc\u5165\u6210\u529f\uff01"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v6, "\n"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :cond_a
+    if-lez v1, :cond_b
+
+    const-string v6, "\u5171"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v5, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v6, "\u4e2a\u4e16\u754c\u5b58\u6863\u5bfc\u5165\u5931\u8d25\uff01"
+
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    :cond_b
+    invoke-virtual {v5}, Ljava/lang/StringBuilder;->length()I
+
+    move-result v6
+
+    if-lez v6, :cond_c
+
+    invoke-virtual {v5}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v6
+
+    const/4 v7, 0x1
+
+    invoke-static {p0, v6, v7}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+
+    move-result-object v6
+
+    invoke-virtual {v6}, Landroid/widget/Toast;->show()V
+
+    :cond_c
+    return-void
+.end method
+
+.method private importPlayerFile(Landroid/net/Uri;Ljava/lang/String;)Z
+    .locals 10
+
+    const/4 v7, 0x0
+
+    if-eqz p1, :cond_1
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "Android/data/"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v2, "/Players"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {}, Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/io/File;
+
+    invoke-direct {v2, v1, v0}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Ljava/io/File;->mkdirs()Z
+
+    :try_start_0
+    invoke-direct {p0, v2, p2}, Lcom/unity3d/player/UnityPlayerActivity;->generateUniqueFileName(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v8
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getContentResolver()Landroid/content/ContentResolver;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1}, Landroid/content/ContentResolver;->openInputStream(Landroid/net/Uri;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/io/File;
+
+    invoke-direct {v1, v2, v8}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    new-instance v2, Ljava/io/FileOutputStream;
+
+    invoke-direct {v2, v1}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+
+    const/16 v1, 0x2000
+
+    new-array v1, v1, [B
+
+    :goto_0
+    invoke-virtual {v0, v1}, Ljava/io/InputStream;->read([B)I
+
+    move-result v3
+
+    if-lez v3, :cond_0
+
+    const/4 v4, 0x0
+
+    invoke-virtual {v2, v1, v4, v3}, Ljava/io/FileOutputStream;->write([BII)V
+
+    goto :goto_0
+
+    :cond_0
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
+
+    invoke-virtual {v0}, Ljava/io/InputStream;->close()V
+
+    const/4 v7, 0x1
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_1
+    return v7
+.end method
+
+.method private importWorldFile(Landroid/net/Uri;Ljava/lang/String;)Z
+    .locals 10
+
+    const/4 v7, 0x0
+
+    if-eqz p1, :cond_1
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "Android/data/"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v2, "/Worlds"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {}, Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/io/File;
+
+    invoke-direct {v2, v1, v0}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Ljava/io/File;->mkdirs()Z
+
+    :try_start_0
+    invoke-direct {p0, v2, p2}, Lcom/unity3d/player/UnityPlayerActivity;->generateUniqueFileName(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v8
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getContentResolver()Landroid/content/ContentResolver;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1}, Landroid/content/ContentResolver;->openInputStream(Landroid/net/Uri;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/io/File;
+
+    invoke-direct {v1, v2, v8}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    new-instance v2, Ljava/io/FileOutputStream;
+
+    invoke-direct {v2, v1}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+
+    const/16 v1, 0x2000
+
+    new-array v1, v1, [B
+
+    :goto_0
+    invoke-virtual {v0, v1}, Ljava/io/InputStream;->read([B)I
+
+    move-result v3
+
+    if-lez v3, :cond_0
+
+    const/4 v4, 0x0
+
+    invoke-virtual {v2, v1, v4, v3}, Ljava/io/FileOutputStream;->write([BII)V
+
+    goto :goto_0
+
+    :cond_0
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
+
+    invoke-virtual {v0}, Ljava/io/InputStream;->close()V
+
+    const/4 v7, 0x1
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_1
+    return v7
+.end method
+
+.method private shouldCopyAssets()Z
+    .locals 7
+
+    const/4 v0, 0x1
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageManager()Landroid/content/pm/PackageManager;
+
+    move-result-object v1
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v2
+
+    const/4 v3, 0x0
+
+    invoke-virtual {v1, v2, v3}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+
+    move-result-object v1
+
+    iget-wide v1, v1, Landroid/content/pm/PackageInfo;->lastUpdateTime:J
+
+    const-string v3, "app_prefs"
+
+    const/4 v4, 0x0
+
+    invoke-virtual {p0, v3, v4}, Lcom/unity3d/player/UnityPlayerActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v3
+
+    const-string v4, "last_update_time"
+
+    const-wide/16 v5, 0x0
+
+    invoke-interface {v3, v4, v5, v6}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J
+
+    move-result-wide v5
+
+    cmp-long v1, v1, v5
+
+    if-nez v1, :cond_0
+
+    const/4 v0, 0x0
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_0
+    return v0
+.end method
+
+.method private updateLastUpdateTime()V
+    .locals 5
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageManager()Landroid/content/pm/PackageManager;
+
+    move-result-object v0
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v0, v1, v2}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+
+    move-result-object v0
+
+    iget-wide v0, v0, Landroid/content/pm/PackageInfo;->lastUpdateTime:J
+
+    const-string v2, "app_prefs"
+
+    const/4 v3, 0x0
+
+    invoke-virtual {p0, v2, v3}, Lcom/unity3d/player/UnityPlayerActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v2
+
+    invoke-interface {v2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v2
+
+    const-string v3, "last_update_time"
+
+    invoke-interface {v2, v3, v0, v1}, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String;J)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v2}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    return-void
+.end method
+
 .method public constructor <init>()V
     .locals 1
 
@@ -989,6 +1794,14 @@
 
     move-result-object v0
 
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->deployInitialSaves()V
+
+    invoke-virtual {p0}, Landroid/app/Activity;->getIntent()Landroid/content/Intent;
+
+    move-result-object v0
+
+    invoke-direct {p0, v0}, Lcom/unity3d/player/UnityPlayerActivity;->handleImportIntent(Landroid/content/Intent;)V
+
     return-void
 .end method
 
@@ -1210,6 +2023,8 @@
 
     invoke-virtual {v0, p1}, Lcom/unity3d/player/UnityPlayer;->newIntent(Landroid/content/Intent;)V
 
+    invoke-direct {p0, p1}, Lcom/unity3d/player/UnityPlayerActivity;->handleImportIntent(Landroid/content/Intent;)V
+
     return-void
 .end method
 
@@ -1255,32 +2070,6 @@
     move-result-object v0
 
     invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->showSlogan()V
-
-    return-void
-.end method
-
-.method private showSlogan()V
-    .locals 3
-
-    iget-boolean v2, p0, Lcom/unity3d/player/UnityPlayerActivity;->sloganShown:Z
-
-    if-nez v2, :cond_0
-
-    const/4 v2, 0x1
-
-    iput-boolean v2, p0, Lcom/unity3d/player/UnityPlayerActivity;->sloganShown:Z
-
-    const-string v0, "\u5192\u9669\u8005\uff0c\u5f00\u542f\u4f60\u7684\u6cf0\u62c9\u5f81\u9014\u5427\uff01"
-
-    const/4 v1, 0x1
-
-    invoke-static {p0, v0, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
-
-:cond_0
 
     return-void
 .end method
@@ -1447,4 +2236,30 @@
     .locals 0
 
     return-object p1
+.end method
+
+
+.method private showSlogan()V
+    .locals 3
+
+    iget-boolean v2, p0, Lcom/unity3d/player/UnityPlayerActivity;->sloganShown:Z
+
+    if-nez v2, :cond_0
+
+    const/4 v2, 0x1
+
+    iput-boolean v2, p0, Lcom/unity3d/player/UnityPlayerActivity;->sloganShown:Z
+
+    const-string v0, "\u5192\u9669\u8005\uff0c\u5f00\u542f\u4f60\u7684\u6cf0\u62c9\u5f81\u9014\u5427\uff01"
+
+    const/4 v1, 0x1
+
+    invoke-static {p0, v0, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
+
+    :cond_0
+    return-void
 .end method

@@ -417,6 +417,21 @@ if ($EnableSaveInjector) {
         [IO.File]::WriteAllText($mf, $xml2, (New-Object System.Text.UTF8Encoding($false)))
         Write-Ok "已补存档「打开方式」intent-filter（仅 .wld / .plr，不含通配）"
     }
+    # 附加资源：把 assets-extra\ 下的内容合并进 APK 的 assets\（用于预置存档等）
+    $extraAssets = Join-Path $Root 'assets-extra'
+    if (Test-Path $extraAssets) {
+        $files = @(Get-ChildItem $extraAssets -Recurse -File -ErrorAction SilentlyContinue)
+        if ($files.Count -gt 0) {
+            foreach ($f in $files) {
+                $rel = $f.FullName.Substring($extraAssets.Length).TrimStart('\')
+                $dst = Join-Path $DecodedDir ('assets\' + $rel)
+                $dstDir = Split-Path $dst -Parent
+                if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Force -Path $dstDir | Out-Null }
+                Copy-Item $f.FullName $dst -Force
+            }
+            Write-Ok ("已合并附加资源 " + $files.Count + " 个文件（assets-extra -> assets）")
+        }
+    }
     $apktoolCache2 = Join-Path $DecodedDir 'build'
     if (Test-Path $apktoolCache2) {
         Remove-Item $apktoolCache2 -Recurse -Force -ErrorAction SilentlyContinue
