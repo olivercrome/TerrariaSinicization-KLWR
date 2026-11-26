@@ -5,7 +5,7 @@
         "ServerCrash": "服务器崩溃：{0}\n{1}\n请将 crashlog.txt 发送至 support@terraria.org",
         "LoadFailed": "加载失败！",
         "LoadFailedNoBackup": "加载失败！找不到备份。",
-        "InvalidLobbyFlag": "-大厅旗帜已使用，没有\"{0}\"或\"{1}\"。请忽略它。",
+        "InvalidLobbyFlag": "大厅旗帜已使用，没有\"{0}\"或\"{1}\"。请忽略它。",
         "CaptureError": "保存捕获数据时出错。正在重试...",
         "UnableToCapture": "无法捕获。",
         "UnableToWritePreferences": "无法在以下位置写入文件：{0}",

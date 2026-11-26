@@ -777,7 +777,7 @@
                    "RemoteServerIPText":  "想邀请他人加入本次跨平台会话，只需在添加服务器时输入地址 [col:FF77DD]{0}[/col] 和端口 [col:77FFDD]{1}[/col]。",
                    "RemoteServerNoIP":  "本次跨平台会话端口转发失败。主机需要一台已启用 UPnP 的路由器。",
                    "RemoteServerRefreshUPNP":  "正在尝试通过 UPnP 为本次跨平台会话做端口转发……",
-                   "RemoteServerNoIPClient":  "",
+                   "RemoteServerNoIPClient":  "此跨平台会话无法作为服务器开放。",
                    "PlatformPlayNoIP":  "你的好友可以通过多人游戏菜单或你发送的邀请加入此会话。",
                    "InviteOnlyNoIP":  "只有你或者你的朋友在会话中才可以邀请他人。向他们发送邀请以加入会话。",
                    "RemoteServerPassword":  "加入此会话需要的密码是：[col:FFDD77]{0}[/col]。",
