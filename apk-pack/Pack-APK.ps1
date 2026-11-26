@@ -24,6 +24,7 @@
       -SkipDecode      复用已有 work\decoded，不解包（改完 smali 重打包时提速）
       -SkipData        不替换 data.unity3d（只做 smali 等改动时用）
       -SkipSmali       跳过 smali-patch 覆盖
+      -EnableSaveInjector  注入存档导入器（MT 文件注入器 provider + 外部存储权限，改 manifest）
       -Base <目录>     直接用指定的现成解包目录（隐含 -SkipDecode，不需要 input\ 里的 APK）
                        例：-Base work\T2 用「8.5壳 + 8.6本体」基线出包
       -Patch <目录>    指定 smali 补丁目录（默认 smali-patch\）
@@ -45,6 +46,7 @@ param(
     [switch]$SkipDecode,
     [switch]$SkipData,
     [switch]$SkipSmali,
+    [switch]$EnableSaveInjector,
     [string]$Base,
     [string]$Patch,
     [switch]$NoSign,
@@ -361,6 +363,37 @@ if ($patchApplied -gt 0) {
     if (Test-Path $apktoolCache) {
         Remove-Item $apktoolCache -Recurse -Force -ErrorAction SilentlyContinue
         Write-Info "已清理 apktool 增量缓存（build\），确保 smali 覆盖真正生效"
+    }
+}
+
+# ---------- [4.5/7] 存档注入器（可选：MT 文件注入器 + 外部存储权限） ----------
+if ($EnableSaveInjector) {
+    Write-Step "[4.5/7] 存档注入器（MT 文件注入器 + 外部存储权限）"
+    $mf = Join-Path $DecodedDir 'AndroidManifest.xml'
+    if (-not (Test-Path $mf)) { Write-Err2 ("找不到 AndroidManifest.xml：" + $mf); exit 1 }
+    $xml = [IO.File]::ReadAllText($mf, [Text.Encoding]::UTF8)
+    if ($xml -match 'MTDataFilesProvider') {
+        Write-Info "manifest 里已有存档注入器声明，跳过"
+    } else {
+        $inj = '        <provider android:authorities="com.and.games505.TerrariaPaid.MTDataFilesProvider" android:exported="true" android:grantUriPermissions="true" android:name="bin.mt.file.content.MTDataFilesProvider" android:permission="android.permission.MANAGE_DOCUMENTS">' + "`r`n" +
+               '            <intent-filter>' + "`r`n" +
+               '                <action android:name="android.content.action.DOCUMENTS_PROVIDER"/>' + "`r`n" +
+               '            </intent-filter>' + "`r`n" +
+               '        </provider>' + "`r`n" +
+               '        <activity android:excludeFromRecents="true" android:exported="true" android:name="bin.mt.file.content.MTDataFilesWakeUpActivity" android:noHistory="true" android:taskAffinity="com.and.games505.TerrariaPaid.MTDataFilesWakeUp"/>' + "`r`n"
+        $perms = '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>' + "`r`n" +
+                 '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>' + "`r`n" +
+                 '    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>' + "`r`n"
+        if ($xml -notmatch '</application>') { Write-Err2 "manifest 里找不到 </application>，无法注入"; exit 1 }
+        $xml = $xml.Replace('</application>', $inj + '    </application>')
+        $xml = $xml.Replace('</manifest>', $perms + '</manifest>')
+        [IO.File]::WriteAllText($mf, $xml, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Ok "已写入存档注入器声明（provider + activity + 3 项外部存储权限）"
+    }
+    $apktoolCache2 = Join-Path $DecodedDir 'build'
+    if (Test-Path $apktoolCache2) {
+        Remove-Item $apktoolCache2 -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Info "已清理 apktool 增量缓存，确保 manifest 改动生效"
     }
 }
 
