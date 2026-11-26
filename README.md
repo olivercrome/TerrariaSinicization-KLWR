@@ -10,6 +10,33 @@
 - 🚀 **一键构建** - GitHub Actions 自动生成汉化资源包
 - 📦 **资源导出/导入** - 完整的 Unity AssetBundle 处理工具链
 
+## 📦 成品包类型（纯净 / TEF / TEK）
+
+打包脚本 `apk-pack\Pack-APK.ps1` 支持三种形态，**模组壳互相独立，不可同包**：
+
+| 形态 | 开关 | 装什么 | 依赖 |
+|---|---|---|---|
+| **纯净版** | （不加壳开关） | 汉化 + 我们自己的四个功能 | 无 |
+| **TEF 版**（旧启动器） | `-WithTefShell` | 再加 `eternal.future.TEFModLoader` 那 13 个壳类 + 启动器 Activity + `assets/config.json` | 无（壳自带） |
+| **TEK 版**（新内核 `tefkernel`） | `-WithTekShell` | 再加 `tefloader.dex`（`classesN.dex`）+ `appComponentFactory` + `TEFManager-Patch` 两条 meta-data + `queries` 里的 `tefkernel.fileprovider` | **必须配合 TEFManager App 安装** |
+
+> ⚠ **TEK 包为什么要配 TEFManager**：内核 `libtefkernel.android.*.so` **不在游戏包里**。
+> `tefloader` 启动时通过 `content://eternal.future.tefkernel.fileprovider` 从 TEFManager 取内核、
+> 拷到 cache 再 `System.load`。没有 TEFManager 就取不到内核。
+
+四个 APK 层功能（都在 `classes.dex` 的 `UnityPlayerActivity` 里，与模组壳无关）：
+
+1. **装/更新后首启铺预置存档** —— 比对 `PackageInfo.lastUpdateTime`，角色存档仅在 `Players` 目录不存在时铺，世界存档无条件覆盖
+2. **存档「打开方式」** —— `.wld` / `.plr` 可选用本应用打开并导入（只这两类，不含通配）
+3. **存档注入器** —— MT 文件注入器（`MTDataFilesProvider`，独立 `classes2.dex`）
+4. **启动标语** —— 仅带标语的包，`onResume` 弹一次
+
+> 🔗 **模组壳出处**：TEF 与 TEK 均来自开源项目
+> [eternalfuture-e38299/TEFModLoader](https://github.com/eternalfuture-e38299/TEFModLoader)（旧，已停更）与
+> [eternalfuture-e38299/TEFManager](https://github.com/eternalfuture-e38299/TEFManager)（新，AGPL-3.0）。
+> 本仓库 `apk-pack\shell-tef\`、`shell-tek\` 里的壳素材是从上述项目产物中提取/按 `utils/Patcher.kt` 复刻的，
+> 仅用于离线出包；接入细节与验证方式见 `备份与资料\文档\安装包功能说明-1.4.6.md` 第九节。
+
 ## 🚀 快速开始
 
 ### 方法一：使用 GitHub Actions 自动构建（推荐）
@@ -34,6 +61,7 @@ UnpackTerrariaTextAsset/
 │   ├── ...
 │   ├── 害人汉化/                     # 第三方汉化 -> 作为【德语 de/de-DE】植入
 │   └── 官方汉化/                     # 官方汉化 -> 作为【西班牙语 es/es-ES】植入
+├── apk-pack/                        # ⭐ 打包工具链（出 APK：汉化 + 存档功能 + 模组壳）
 ├── Resources/                       # 原始游戏资源
 │   └── data.unity3d
 └── .github/workflows/               # GitHub Actions 工作流
