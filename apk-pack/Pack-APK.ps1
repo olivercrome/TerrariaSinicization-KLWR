@@ -390,6 +390,33 @@ if ($EnableSaveInjector) {
         [IO.File]::WriteAllText($mf, $xml, (New-Object System.Text.UTF8Encoding($false)))
         Write-Ok "已写入存档注入器声明（provider + activity + 3 项外部存储权限）"
     }
+    # 存档文件「打开方式」：给 UnityPlayerActivity 补 2 条 intent-filter（仅 .wld / .plr）
+    $xml2 = [IO.File]::ReadAllText($mf, [Text.Encoding]::UTF8)
+    if ($xml2 -match 'pathPattern="\.\*\.wld"') {
+        Write-Info "已存在存档「打开方式」intent-filter，跳过"
+    } else {
+        $i = $xml2.IndexOf('android:name="com.unity3d.player.UnityPlayerActivity"')
+        if ($i -lt 0) { Write-Err2 "manifest 里找不到 UnityPlayerActivity"; exit 1 }
+        $close = $xml2.IndexOf('</activity>', $i)
+        if ($close -lt 0) { Write-Err2 "找不到该 activity 的闭合标签"; exit 1 }
+        $filters = '            <intent-filter>' + "`r`n" +
+                   '                <action android:name="android.intent.action.VIEW"/>' + "`r`n" +
+                   '                <category android:name="android.intent.category.DEFAULT"/>' + "`r`n" +
+                   '                <data android:scheme="content"/>' + "`r`n" +
+                   '                <data android:scheme="file"/>' + "`r`n" +
+                   '                <data android:pathPattern=".*.plr"/>' + "`r`n" +
+                   '            </intent-filter>' + "`r`n" +
+                   '            <intent-filter>' + "`r`n" +
+                   '                <action android:name="android.intent.action.VIEW"/>' + "`r`n" +
+                   '                <category android:name="android.intent.category.DEFAULT"/>' + "`r`n" +
+                   '                <data android:scheme="content"/>' + "`r`n" +
+                   '                <data android:scheme="file"/>' + "`r`n" +
+                   '                <data android:pathPattern=".*.wld"/>' + "`r`n" +
+                   '            </intent-filter>' + "`r`n"
+        $xml2 = $xml2.Substring(0, $close) + $filters + $xml2.Substring($close)
+        [IO.File]::WriteAllText($mf, $xml2, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Ok "已补存档「打开方式」intent-filter（仅 .wld / .plr，不含通配）"
+    }
     $apktoolCache2 = Join-Path $DecodedDir 'build'
     if (Test-Path $apktoolCache2) {
         Remove-Item $apktoolCache2 -Recurse -Force -ErrorAction SilentlyContinue
