@@ -49,6 +49,7 @@ param(
     [switch]$SkipData,
     [switch]$SkipSmali,
     [switch]$EnableSaveInjector,
+    [string]$PackageName,
     [switch]$WithTefShell,
     [switch]$WithTekShell,
     [string]$Base,
@@ -371,6 +372,19 @@ if ($patchApplied -gt 0) {
 }
 
 # ---------- [4.5/7] 存档注入器（可选：MT 文件注入器 + 外部存储权限） ----------
+# 包名：默认沿用原版；传 -PackageName 时整体改名（authorities 一并改，Java 类名不动）
+$SaveInjectorPkg = 'com.and.games505.TerrariaPaid'
+if ($PackageName) { $SaveInjectorPkg = $PackageName }
+if ($PackageName) {
+    $mfPkg = Join-Path $DecodedDir 'AndroidManifest.xml'
+    $xmlPkg = [IO.File]::ReadAllText($mfPkg, [Text.Encoding]::UTF8)
+    $xmlPkg = $xmlPkg.Replace('package="com.and.games505.TerrariaPaid"', ('package="' + $PackageName + '"'))
+    foreach ($suffix in @('.documents', '.MTDataFilesProvider', '.MTDataFilesWakeUp', '.playgamesinitprovider')) {
+        $xmlPkg = $xmlPkg.Replace('com.and.games505.TerrariaPaid' + $suffix, $PackageName + $suffix)
+    }
+    [IO.File]::WriteAllText($mfPkg, $xmlPkg, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Ok ('已改包名 -> ' + $PackageName + '（authorities / taskAffinity 同步）')
+}
 if ($EnableSaveInjector) {
     Write-Step "[4.5/7] 存档注入器（MT 文件注入器 + 外部存储权限）"
     $mf = Join-Path $DecodedDir 'AndroidManifest.xml'
@@ -379,12 +393,12 @@ if ($EnableSaveInjector) {
     if ($xml -match 'MTDataFilesProvider') {
         Write-Info "manifest 里已有存档注入器声明，跳过"
     } else {
-        $inj = '        <provider android:authorities="com.and.games505.TerrariaPaid.MTDataFilesProvider" android:exported="true" android:grantUriPermissions="true" android:name="bin.mt.file.content.MTDataFilesProvider" android:permission="android.permission.MANAGE_DOCUMENTS">' + "`r`n" +
+        $inj = '        <provider android:authorities="' + $SaveInjectorPkg + '.MTDataFilesProvider" android:exported="true" android:grantUriPermissions="true" android:name="bin.mt.file.content.MTDataFilesProvider" android:permission="android.permission.MANAGE_DOCUMENTS">' + "`r`n" +
                '            <intent-filter>' + "`r`n" +
                '                <action android:name="android.content.action.DOCUMENTS_PROVIDER"/>' + "`r`n" +
                '            </intent-filter>' + "`r`n" +
                '        </provider>' + "`r`n" +
-               '        <activity android:excludeFromRecents="true" android:exported="true" android:name="bin.mt.file.content.MTDataFilesWakeUpActivity" android:noHistory="true" android:taskAffinity="com.and.games505.TerrariaPaid.MTDataFilesWakeUp"/>' + "`r`n"
+               '        <activity android:excludeFromRecents="true" android:exported="true" android:name="bin.mt.file.content.MTDataFilesWakeUpActivity" android:noHistory="true" android:taskAffinity="' + $SaveInjectorPkg + '.MTDataFilesWakeUp"/>' + "`r`n"
         $perms = '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>' + "`r`n" +
                  '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>' + "`r`n" +
                  '    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>' + "`r`n"
@@ -461,12 +475,8 @@ if ($EnableSaveInjector) {
         if ($xml3 -match 'eternal\.future\.TEFModLoader') {
             Write-Info "manifest 里已有 TEF 启动器声明，跳过"
         } else {
-            $tefAct = '        <activity android:exported="true" android:name="eternal.future.TEFModLoader">' + "`r`n" +
-                      '            <intent-filter>' + "`r`n" +
-                      '                <action android:name="android.intent.action.MAIN"/>' + "`r`n" +
-                      '                <category android:name="android.intent.category.LAUNCHER"/>' + "`r`n" +
-                      '            </intent-filter>' + "`r`n" +
-                      '        </activity>' + "`r`n" +
+            # 只声明 activity、不给 LAUNCHER：桌面只留本体入口（模组由启动器 App 负责）
+            $tefAct = '        <activity android:exported="true" android:name="eternal.future.TEFModLoader"/>' + "`r`n" +
                       '        <meta-data android:name="Bypass" android:value="false"/>' + "`r`n" +
                       '        <meta-data android:name="TEFModLoader" android:value="0"/>' + "`r`n"
             $xml3 = $xml3.Replace('</application>', $tefAct + '    </application>')
