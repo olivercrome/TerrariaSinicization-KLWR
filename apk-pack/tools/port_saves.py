@@ -1,21 +1,83 @@
 # -*- coding: utf-8 -*-
-"""把旧壳 UnityPlayerActivity 里的存档功能方法移植到 1.4.6 原版类上。
+r"""把存档功能移植到「当前版本原版」的 UnityPlayerActivity 上。
 
-用法: python port_saves.py <工具根目录>
-产出两个补丁文件：
-  smali-patch-146-std/smali/com/unity3d/player/UnityPlayerActivity.smali       （仅存档功能）
-  smali-patch-146-slogan/smali/com/unity3d/player/UnityPlayerActivity.smali    （存档 + 标语）
+改动要点（2026-12 版）：
+  - 存档注入改为「目录存在就跳过」，玩家/世界同一规则
+  - 删掉 shouldCopyAssets / updateLastUpdateTime（不再比安装时间戳、不再写 SharedPreferences）
+  - 仍保留：预置存档复制、存档「打开方式」导入
+
+用法：python port_saves.py
+输入：apk-pack\work\_pristine1621\smali\com\unity3d\player\UnityPlayerActivity.smali（当前版本原版解包）
+输出：smali-patch-1621\...（存档）与 smali-patch-1621-slogan\...（存档 + 标语）
 """
-import io, os, sys
+import io, os
 
 ROOT = r"D:\GitHub\TerrariaSinicization-KLWR\apk-pack"
-PRISTINE = os.path.join(ROOT, r"work\_pristine146\smali\com\unity3d\player\UnityPlayerActivity.smali")
+PRISTINE = os.path.join(ROOT, r"work\_pristine1621\smali\com\unity3d\player\UnityPlayerActivity.smali")
 OLD = os.path.join(ROOT, r"_deprecated\smali-patch-slogan\smali\com\unity3d\player\UnityPlayerActivity.smali")
-CLS = "Lcom/unity3d/player/UnityPlayerActivity;"
 
+# 从旧壳里沿用（逻辑不变）
 METHODS = ["copyAsset", "copyAssetDir", "copyPlayerFiles", "copyWorldFiles",
-           "deployInitialSaves", "generateUniqueFileName", "handleImportIntent",
-           "importPlayerFile", "importWorldFile", "shouldCopyAssets", "updateLastUpdateTime"]
+           "generateUniqueFileName", "handleImportIntent", "importPlayerFile", "importWorldFile"]
+
+DEPLOY = """\
+.method private deployInitialSaves()V
+    .locals 0
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->copyPlayerFiles()V
+
+    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->copyWorldFiles()V
+
+    return-void
+.end method"""
+
+COPY_WORLD = """\
+.method private copyWorldFiles()V
+    .locals 5
+
+    invoke-static {}, Landroid/os/Environment;->getExternalStorageDirectory()Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-virtual {p0}, Lcom/unity3d/player/UnityPlayerActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "Android/data/"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v3, "/Worlds"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    new-instance v3, Ljava/io/File;
+
+    invoke-direct {v3, v0, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v3}, Ljava/io/File;->exists()Z
+
+    move-result v2
+
+    if-nez v2, :cond_0
+
+    const-string v4, "Worlds"
+
+    invoke-direct {p0, v4, v3}, Lcom/unity3d/player/UnityPlayerActivity;->copyAssetDir(Ljava/lang/String;Ljava/io/File;)V
+
+    :cond_0
+    return-void
+.end method"""
 
 SLOGAN_METHOD = """\
 .method private showSlogan()V
@@ -64,14 +126,14 @@ def extract_methods(path):
     return out
 
 
-def find_method_span(lines, signature_prefix):
+def find_method_span(lines, prefix):
     start = None
     for i, ln in enumerate(lines):
-        if ln.startswith(signature_prefix):
+        if ln.startswith(prefix):
             start = i
             break
     if start is None:
-        raise SystemExit("找不到方法: " + signature_prefix)
+        raise SystemExit("找不到方法: " + prefix)
     end = start
     for i in range(start, len(lines)):
         if lines[i].strip() == ".end method":
@@ -81,7 +143,6 @@ def find_method_span(lines, signature_prefix):
 
 
 def insert_before_return(lines, start, end, block):
-    """在方法体最后一个 return-void 之前插入 block。"""
     idx = None
     for i in range(end, start, -1):
         if lines[i].strip() == "return-void":
@@ -89,30 +150,28 @@ def insert_before_return(lines, start, end, block):
             break
     if idx is None:
         raise SystemExit("方法里没有 return-void")
-    new = []
-    for b in block:
-        new.append(b)
-    return lines[:idx] + new + [""] + lines[idx:]
+    return lines[:idx] + block + [""] + lines[idx:]
 
 
 def build(with_slogan):
     lines = io.open(PRISTINE, encoding="utf-8", newline="").read().split("\n")
     methods = extract_methods(OLD)
 
-    # 1) 插入 11 个存档方法（放在构造函数之前）
-    ctor = None
-    for i, ln in enumerate(lines):
-        if ln.startswith(".method public constructor <init>()V"):
-            ctor = i
-            break
+    # 1) 插入存档方法（构造函数之前），并用新逻辑覆盖两个方法
+    ctor = next(i for i, ln in enumerate(lines) if ln.startswith(".method public constructor <init>()V"))
     block = []
     for name in METHODS:
         block += methods[name] + [""]
+    block += DEPLOY.split("\n") + [""]
     lines = lines[:ctor] + block + lines[ctor:]
 
-    # 2) onCreate 末尾挂载：部署预置存档 + 处理打开意图
+    # 2) 世界存档也改成「存在则跳过」
+    s, e = find_method_span(lines, ".method private copyWorldFiles()V")
+    lines = lines[:s] + COPY_WORLD.split("\n") + lines[e + 1:]
+
+    # 3) onCreate 挂载：部署存档 + 处理打开意图
     s, e = find_method_span(lines, ".method protected onCreate(Landroid/os/Bundle;)V")
-    hook = [
+    lines = insert_before_return(lines, s, e, [
         "    invoke-direct {p0}, Lcom/unity3d/player/UnityPlayerActivity;->deployInitialSaves()V",
         "",
         "    invoke-virtual {p0}, Landroid/app/Activity;->getIntent()Landroid/content/Intent;",
@@ -120,25 +179,18 @@ def build(with_slogan):
         "    move-result-object v0",
         "",
         "    invoke-direct {p0, v0}, Lcom/unity3d/player/UnityPlayerActivity;->handleImportIntent(Landroid/content/Intent;)V",
-    ]
-    lines = insert_before_return(lines, s, e, hook)
+    ])
 
-    # 3) onNewIntent 末尾挂载：处理打开意图
+    # 4) onNewIntent 挂载
     s, e = find_method_span(lines, ".method protected onNewIntent(Landroid/content/Intent;)V")
-    hook = [
+    lines = insert_before_return(lines, s, e, [
         "    invoke-direct {p0, p1}, Lcom/unity3d/player/UnityPlayerActivity;->handleImportIntent(Landroid/content/Intent;)V",
-    ]
-    lines = insert_before_return(lines, s, e, hook)
+    ])
 
-    # 4) 可选：标语
+    # 5) 可选标语
     if with_slogan:
-        fi = None
-        for i, ln in enumerate(lines):
-            if ln.startswith(".field public mUnityPlayer:"):
-                fi = i
-                break
+        fi = next(i for i, ln in enumerate(lines) if ln.startswith(".field public mUnityPlayer:"))
         lines = lines[:fi + 1] + [".field private sloganShown:Z", ""] + lines[fi + 1:]
-        # 追加 showSlogan 方法
         lines = lines + ["", SLOGAN_METHOD]
         s, e = find_method_span(lines, ".method protected onResume()V")
         lines = insert_before_return(lines, s, e, [
@@ -149,7 +201,7 @@ def build(with_slogan):
 
 
 def main():
-    for with_slogan, sub in ((False, "smali-patch-146-std"), (True, "smali-patch-146-slogan")):
+    for with_slogan, sub in ((False, "smali-patch-1621"), (True, "smali-patch-1621-slogan")):
         text = build(with_slogan)
         out = os.path.join(ROOT, sub, "smali", "com", "unity3d", "player", "UnityPlayerActivity.smali")
         os.makedirs(os.path.dirname(out), exist_ok=True)
