@@ -114,7 +114,8 @@ class Program
                 options.CharacterSpacingCompensation,
                 options.DigitCompensation,
                 monoDigitWidth,
-                options.PunctuationCompensation
+                options.PunctuationCompensation,
+                options.DisableAdvanceClamp
             );
         }
 
@@ -132,7 +133,8 @@ class Program
         float characterSpacingCompensation,
         float digitCompensation,
         float monoDigitWidth,
-        float punctuationCompensation)
+        float punctuationCompensation,
+        bool disableAdvanceClamp)
     {
         int id = ParseInt(charElement.Attribute("id"), "char.id");
         int x = ParseInt(charElement.Attribute("x"), "char.x");
@@ -188,6 +190,18 @@ class Program
             xOffset += punctuationCompensation / 2f;
         }
 
+        // 右距保护：墨迹不得越出自己的步进，否则会压到下一个字/符号上。
+        // 游戏排版规则：下一个字位置 = 当前位置 + xAdvance + Spacing；字形从 xOffset 处画 width 宽。
+        // 只要 xOffset + width > xAdvance，字形就会伸进下一个字的位置（实测 T/V/Y/w/x/y 与全角符号为负右距）。
+        if (!disableAdvanceClamp)
+        {
+            int minAdvance = (int)Math.Ceiling(xOffset + width);
+            if (xAdvance < minAdvance)
+            {
+                xAdvance = minAdvance;
+            }
+        }
+
         writer.Write(x);
         writer.Write(y);
         writer.Write(width);
@@ -219,6 +233,7 @@ class Program
         float digitCompensation = 0f;
         float monoDigitWidth = 0f;
         float punctuationCompensation = 0f;
+        bool disableAdvanceClamp = false;
 
         var remaining = args.Skip(1).ToList();
         bool outputSet = false;
@@ -270,6 +285,9 @@ class Program
                         if (i + 1 >= remaining.Count) throw new ArgumentException("--punctuation-compensation requires a value.");
                         punctuationCompensation = float.Parse(remaining[++i], CultureInfo.InvariantCulture);
                         break;
+                    case "--no-advance-clamp":
+                        disableAdvanceClamp = true;
+                        break;
                     default:
                         throw new ArgumentException($"Unknown argument: {arg}");
                 }
@@ -320,7 +338,8 @@ class Program
             characterSpacingCompensation,
             digitCompensation,
             monoDigitWidth,
-            punctuationCompensation
+            punctuationCompensation,
+            disableAdvanceClamp
         );
     }
     #endregion
@@ -515,7 +534,8 @@ internal sealed record BaseConversionOptions(
     float CharacterSpacingCompensation,
     float DigitCompensation,
     float MonoDigitWidth,
-    float PunctuationCompensation
+    float PunctuationCompensation,
+    bool DisableAdvanceClamp = false
 );
 
 struct GlyphRecord
