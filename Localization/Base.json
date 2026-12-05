@@ -32,7 +32,7 @@
         "ChineseTraditional": "繁體中文",
         "ChineseSimplified": "皮皮蛙大佬我一生追随目标!!!!!!",
         "Japanese": "参考了皮皮蛙大佬汉化!",
-        "Portuguese": "感谢P汉!参考了P汉!",
+        "Portuguese": "感谢P！考了P汉!",
         "German": "Potralia的害人汉化(害人pro Max)",
         "Polish": "本汉化基于皮皮蛙大佬汉化进行145修正",
         "Korean": "本汉化修正版本完全免费！禁止商业用途！抵制倒卖！"
@@ -362,7 +362,7 @@
         "PreviewArmorHallowed": "预览神圣盔甲",
         "PreviewArmorFormal": "预览正装",
         "PreviewArmorSwimming": "预览泳装",
-        "ItemSetBonusEquipped": "套装奖励({Numerator}/{Denominator})\\ {Description}",
+        "ItemSetBonusEquipped": "套装奖励({Numerator}/{Denominator})\n{Description}",
         "ItemSetBonusGeneral": "套装奖励：{Description}",
         "ItemSetBonusDecidedByHead": "随头部装备改变",
         "ItemSetBonusDecidedByBody": "随躯干装备改变",
