@@ -442,7 +442,7 @@ class Program
         writer.WriteLine($"fontFile={Path.GetFileName(fontPath)}");
         writer.WriteLine("charSet=0");
         writer.WriteLine($"fontSize={fontSize}");
-        writer.WriteLine("aa=4");
+        writer.WriteLine("aa=16");
         writer.WriteLine("scaleH=100");
         writer.WriteLine("useSmoothing=1");
         writer.WriteLine("isBold=0");
