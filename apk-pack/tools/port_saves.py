@@ -201,11 +201,26 @@ def build(with_slogan):
 
 
 def main():
+    # MT 文件注入器类：必须随补丁一起拷进去，否则清单声明了 provider 却找不到类（启动即崩）
+    mt_src = os.path.join(ROOT, r"smali-patch-mt\smali_classes2")
     for with_slogan, sub in ((False, "smali-patch-1621"), (True, "smali-patch-1621-slogan")):
         text = build(with_slogan)
         out = os.path.join(ROOT, sub, "smali", "com", "unity3d", "player", "UnityPlayerActivity.smali")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         io.open(out, "w", encoding="utf-8", newline="\n").write(text)
+
+        if os.path.isdir(mt_src):
+            mt_dst = os.path.join(ROOT, sub, "smali_classes2")
+            for dirpath, _, files in os.walk(mt_src):
+                rel = os.path.relpath(dirpath, mt_src)
+                target = os.path.join(mt_dst, rel) if rel != "." else mt_dst
+                os.makedirs(target, exist_ok=True)
+                for fn in files:
+                    if fn.endswith(".smali"):
+                        with io.open(os.path.join(dirpath, fn), encoding="utf-8") as fh:
+                            content = fh.read()
+                        io.open(os.path.join(target, fn), "w", encoding="utf-8", newline="\n").write(content)
+
         print(sub, "->", len(text.split("\n")), "行")
 
 
